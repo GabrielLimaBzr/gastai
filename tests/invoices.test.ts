@@ -126,7 +126,10 @@ const cresolRight: PdfPage[] = [
     t(305, 609, '08 AGO'), t(345, 609, 'IMAGINARIUM'), t(409, 609, '01/02'), t(453, 609, 'SAO LUIS'), t(519, 609, 'R$ 89,95'),
     t(345, 590, 'SHOPEE *CENTRALBENIT'),
     t(305, 586, '17 AGO'), t(449, 586, 'SAO PAULO'), t(517, 586, 'R$ 219,61'),
-    t(345, 582, '01/10')] },
+    t(345, 582, '01/10'),
+    t(345, 570, 'EBN'), t(365, 570, '*BOOKING COM'),
+    t(305, 566, '22 NOV'), t(452, 566, 'Sao Paulo'), t(517, 566, 'R$ 427,07'),
+    t(345, 562, '01/06')] },
 ]
 describe('Cresol: descrição da coluna direita', () => {
   it('não usa a cidade como nome e lê parcela de linha separada', () => {
@@ -137,6 +140,7 @@ describe('Cresol: descrição da coluna direita', () => {
       ['DL*Uber*RidesV', 3398, null, null],
       ['IMAGINARIUM', 8995, 1, 2],
       ['SHOPEE *CENTRALBENIT', 21961, 1, 10],
+      ['EBN*BOOKING COM', 42707, 1, 6],
     ])
   })
 })

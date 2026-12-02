@@ -10,7 +10,7 @@ export function parseNubankCsv(text: string): Tx[] {
   return data
     .filter((r) => r.date && r.title && !/^pagamento recebido/i.test(r.title))
     .map((r) => {
-      const inst = r.title.match(/\s-\s(\d+)\/(\d+)$/)
+      const inst = r.title.match(/\s-\s(?:parcela\s+)?(\d+)\/(\d+)$/i)
       return {
         occurred_on: r.date,
         description: (inst ? r.title.slice(0, inst.index) : r.title).trim(),

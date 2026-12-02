@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { useDialogs } from '@/contexts/dialogs'
-import { AlertCircle, Check, Sparkles } from 'lucide-react'
+import { AlertCircle, Check, Pencil, Sparkles } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useAccounts, useTransactions, type TxRow } from '@/hooks/useData'
 import { useCategories } from '@/hooks/useCategories'
@@ -97,6 +97,16 @@ export default function Transactions() {
     return [...g.entries()].map(([key, items]) => ({ key, items, cents: sumCents(items), state: items.map(info).sort((a, b) => ({ none: 0, suggested: 1, confirmed: 2 })[a.state] - ({ none: 0, suggested: 1, confirmed: 2 })[b.state])[0] }))
       .sort((a, b) => b.cents - a.cents)
   }, [list, catName]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Troca o nome de uma compra (ex.: "(sem descrição)" → "Booking"). A chave de importação não muda: reimportar não duplica. */
+  async function rename(r: TxRow) {
+    const name = await askText({ title: 'Nome da compra', description: `Hoje: ${r.description}`, initial: r.description === '(sem descrição)' ? '' : r.description, confirmLabel: 'Salvar' })
+    if (!name || name === r.description) return
+    const { error } = await supabase.from('transactions').update({ description: name }).eq('id', r.id)
+    if (error) return setMsg(friendlyError(error, 'renomear a compra'))
+    setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, description: name } : x)))
+    setMsg(`Compra renomeada para «${name}».`)
+  }
 
   async function assign(targets: TxRow[], value: string, rule: boolean) {
     let name = value
@@ -210,7 +220,11 @@ export default function Transactions() {
                 <span className="hidden text-xs text-zinc-500 md:block">{r.occurred_on.slice(8, 10)}/{r.occurred_on.slice(5, 7)}</span>
                 <div className="flex items-start justify-between gap-3 md:contents">
                   <span className="min-w-0 md:order-none">
-                    <span className="block truncate">{r.description}{r.installment_total ? <span className="ml-1.5 text-xs text-zinc-500">{r.installment_no}/{r.installment_total}</span> : null}</span>
+                    <span className="flex items-center gap-1">
+                      <span className="truncate">{r.description}{r.installment_total ? <span className="ml-1.5 text-xs text-zinc-500">{r.installment_no}/{r.installment_total}</span> : null}</span>
+                      <button type="button" onClick={() => rename(r)} aria-label={`Editar o nome de ${r.description}`} title="Editar o nome"
+                        className="grid size-8 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"><Pencil size={14} aria-hidden /></button>
+                    </span>
                     <span className="text-xs text-zinc-500 md:hidden">{r.occurred_on.slice(8, 10)}/{r.occurred_on.slice(5, 7)} · {r.account_id ? cardName.get(r.account_id) : 'sem cartão'}</span>
                   </span>
                   <span className={`shrink-0 tabular-nums md:order-last md:text-right ${r.amount_cents < 0 ? 'text-emerald-400' : ''}`}>{brl(r.amount_cents)}</span>

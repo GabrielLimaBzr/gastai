@@ -65,7 +65,8 @@ function parseLeft(rows: Item[][], due: DueYM): Tx[] {
 const RIGHT_CITY_X = 440
 function parseRight(rows: Item[][], due: DueYM): Tx[] {
   const out: Tx[] = []
-  const lone = (row?: Item[]) => (row && row.length === 1 && row[0].x >= 340 && row[0].x < RIGHT_CITY_X ? row[0].str.trim() : null)
+  // linha só com texto da coluna da descrição (pode vir em pedaços: "EBN" + "*BOOKING COM")
+  const lone = (row?: Item[]) => (row && row.length && row.every((it) => it.x >= 340 && it.x < RIGHT_CITY_X) ? joinParts(row.map((it) => it.str.trim())) : null)
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]
     const dm = row[0].str.trim().match(DATE)

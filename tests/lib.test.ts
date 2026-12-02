@@ -534,3 +534,14 @@ describe('projeção do mês', () => {
     expect(p.usedPct).toBe(0)
   })
 })
+
+describe('Nubank: parcela no título', () => {
+  it('lê "- Parcela 1/2" e "- 2/2" e tira do nome', () => {
+    const csv = 'date,title,amount\n2026-11-28,Centauro.Com - Parcela 1/2,"87,09"\n2026-11-02,Pix no Crédito - Thiago Lima Bezerra - 2/2,"84,77"\n2026-11-23,Massas Fast,"36,00"\n'
+    expect(parseNubankCsv(csv)).toEqual([
+      { occurred_on: '2026-11-28', description: 'Centauro.Com', amount_cents: 8709, installment_no: 1, installment_total: 2 },
+      { occurred_on: '2026-11-02', description: 'Pix no Crédito - Thiago Lima Bezerra', amount_cents: 8477, installment_no: 2, installment_total: 2 },
+      { occurred_on: '2026-11-23', description: 'Massas Fast', amount_cents: 3600, installment_no: null, installment_total: null },
+    ])
+  })
+})
