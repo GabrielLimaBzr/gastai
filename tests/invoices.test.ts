@@ -84,3 +84,63 @@ describe('banco desconhecido', () => {
     expect(r.txs[0].amount_cents).toBe(19990)
   })
 })
+
+// Banco do Brasil (layout presumido: uma linha por lançamento; sem fatura real para validar)
+const bb: PdfPage[] = [
+  { items: [t(10, 750, 'Banco do Brasil Ourocard'), t(10, 740, 'Vencimento'), t(100, 740, '10/11/2026'), t(10, 730, 'Total da fatura'), t(100, 730, 'R$ 360,00')] },
+  {
+    items: [
+      t(10, 600, '05/10'), t(40, 600, 'PAGAMENTO RECEBIDO'), t(300, 600, '500,00-'),
+      t(10, 580, '12/10'), t(40, 580, 'SUPERMERCADO XYZ'), t(250, 580, 'BR'), t(300, 580, '200,00'),
+      t(10, 560, '15/10'), t(40, 560, 'LOJA ABC PARC 02/10'), t(250, 560, 'BR'), t(300, 560, '120,00'),
+      t(10, 540, '20/10'), t(40, 540, 'ESTORNO LOJA'), t(300, 540, '10,00 CR'),
+      t(10, 520, '02/10'), t(40, 520, 'SALDO FATURA ANTERIOR'), t(300, 520, '500,00'),
+      t(10, 500, '28/12'), t(40, 500, 'COMPRA DE DEZEMBRO'), t(300, 500, '50,00'),
+    ],
+  },
+]
+
+describe('Banco do Brasil', () => {
+  it('lê lançamentos, parcelas, créditos e ignora pagamento/saldo anterior', () => {
+    const r = parseInvoice(bb, 2026)
+    expect(r.bank).toBe('bb')
+    expect(r.dueDate).toBe('2026-11-10')
+    expect(r.statementTotalCents).toBe(36000)
+    expect(r.txs.map((x) => [x.description, x.amount_cents, x.installment_no, x.installment_total, x.occurred_on])).toEqual([
+      ['SUPERMERCADO XYZ', 20000, null, null, '2026-10-12'],
+      ['LOJA ABC', 12000, 2, 10, '2026-10-15'],
+      ['ESTORNO LOJA', -1000, null, null, '2026-10-20'],
+      ['COMPRA DE DEZEMBRO', 5000, null, null, '2025-12-28'],
+    ])
+  })
+})
+
+// Cresol, coluna direita: descrição ACIMA da data e parcela ABAIXO; cidade (x>=440) nunca entra no nome; "DL" + "*Uber*RidesV" vêm quebrados
+const cresolRight: PdfPage[] = [
+  { items: [t(100, 700, 'CRESOL TESTE'), t(100, 690, 'VENCIMENTO'), t(200, 690, '7 SET 2026'), t(100, 600, 'SALDO TOTAL'), t(200, 600, '= 1.000,00'), t(21, 755, 'LANÇAMENTOS - CRESOL MASTERCARD'),
+    t(305, 717, '07 AGO'), t(345, 717, 'PETZ DIGITALV'), t(458, 717, 'EMBU'), t(517, 717, 'R$ 117,85'),
+    t(345, 703, 'MERCADO*MERCADOLIVRE'),
+    t(305, 699, '07 AGO'), t(452, 699, 'CAJAMAR'), t(519, 699, 'R$ 46,00'),
+    t(345, 695, '01/04'),
+    t(305, 681, '08 AGO'), t(345, 681, 'DL'), t(362, 681, '*Uber*RidesV'), t(452, 681, 'Sao Paulo'), t(519, 681, 'R$ 33,98'),
+    t(305, 609, '08 AGO'), t(345, 609, 'IMAGINARIUM'), t(409, 609, '01/02'), t(453, 609, 'SAO LUIS'), t(519, 609, 'R$ 89,95'),
+    t(345, 590, 'SHOPEE *CENTRALBENIT'),
+    t(305, 586, '17 AGO'), t(449, 586, 'SAO PAULO'), t(517, 586, 'R$ 219,61'),
+    t(345, 582, '01/10'),
+    t(345, 570, 'EBN'), t(365, 570, '*BOOKING COM'),
+    t(305, 566, '22 NOV'), t(452, 566, 'Sao Paulo'), t(517, 566, 'R$ 427,07'),
+    t(345, 562, '01/06')] },
+]
+describe('Cresol: descrição da coluna direita', () => {
+  it('não usa a cidade como nome e lê parcela de linha separada', () => {
+    const r = parseInvoice(cresolRight, 2026)
+    expect(r.txs.map((x) => [x.description, x.amount_cents, x.installment_no, x.installment_total])).toEqual([
+      ['PETZ DIGITALV', 11785, null, null],
+      ['MERCADO*MERCADOLIVRE', 4600, 1, 4],
+      ['DL*Uber*RidesV', 3398, null, null],
+      ['IMAGINARIUM', 8995, 1, 2],
+      ['SHOPEE *CENTRALBENIT', 21961, 1, 10],
+      ['EBN*BOOKING COM', 42707, 1, 6],
+    ])
+  })
+})

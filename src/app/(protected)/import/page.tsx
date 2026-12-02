@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { useDialogs } from '@/contexts/dialogs'
 import { createClient } from '@/lib/supabase/client'
 import { dedupeKey } from '@/lib/dedupe'
 import { BANK_LABEL, accountMatchesBank, isKnownBank, matchAccount, nubankBilledMonth } from '@/lib/bank'
@@ -26,6 +27,7 @@ type Preview = {
 const CREATE = '__create__' // "criar o cartão do banco detectado ao salvar"
 
 export default function Import() {
+  const { confirm } = useDialogs()
   const supabase = createClient()
   const { ruleFor } = useCategories()
   const [accounts, setAccounts] = useState<Account[]>([])
@@ -63,9 +65,12 @@ export default function Import() {
     setMsg('')
     if (f.name.toLowerCase().endsWith('.pdf')) {
       const buf = await f.arrayBuffer()
-      const parsed = parseInvoice(await extractPages(buf), year)
+      // o hash vem ANTES de ler o PDF: o pdf.js "consome" o buffer (passa para o worker) e o que sobra é vazio,
+      // o que dava o mesmo hash para toda fatura e fazia a segunda importar como "já importada".
+      const fileHash = await sha256Hex(buf)
+      const parsed = parseInvoice(await extractPages(buf.slice(0)), year)
       setPreview({
-        txs: parsed.txs, source: 'pdf', fileHash: await sha256Hex(buf), bank: parsed.bank,
+        txs: parsed.txs, source: 'pdf', fileHash, bank: parsed.bank,
         billedMonth: parsed.dueDate?.slice(0, 7), declaredTotal: parsed.statementTotalCents,
         dueDay: parsed.dueDate ? Number(parsed.dueDate.slice(8, 10)) : undefined,
       })
@@ -102,7 +107,7 @@ export default function Import() {
           const chosen = accounts.find((a) => a.id === accountId)!
           accName = chosen.name
           if (isKnownBank(preview.bank) && !accountMatchesBank(chosen.name, preview.bank)
-            && !confirm(`Esta fatura parece ser do ${BANK_LABEL[preview.bank]}, mas o cartão escolhido é «${chosen.name}». Salvar mesmo assim?`)) return
+            && !(await confirm({ title: 'Cartão diferente do banco da fatura', description: `Esta fatura parece ser do ${BANK_LABEL[preview.bank]}, mas o cartão escolhido é «${chosen.name}». Salvar mesmo assim?`, confirmLabel: 'Salvar mesmo assim' }))) return
           accId = chosen.id
         }
         const { data, error } = await supabase.from('statements').insert({
@@ -155,7 +160,7 @@ export default function Import() {
         <details className="text-sm">
           <summary className="cursor-pointer py-1 text-emerald-400">Onde consigo o arquivo da fatura?</summary>
           <ul className="mt-2 space-y-2 text-zinc-400">
-            <li><b className="text-zinc-200">PDF (Santander, Cresol):</b> no app ou no internet banking do banco, abra a fatura e procure a opção de baixar ou salvar em PDF.</li>
+            <li><b className="text-zinc-200">PDF (Santander, Cresol, Banco do Brasil):</b> no app ou no internet banking do banco, abra a fatura e procure a opção de baixar ou salvar em PDF.</li>
             <li><b className="text-zinc-200">CSV (Nubank):</b> no app, abra a fatura e use a opção de exportar. O nome do arquivo (<code>Nubank_AAAA-MM-DD.csv</code>) traz o vencimento, então não renomeie.</li>
             <li><b className="text-zinc-200">Outros bancos:</b> ainda não têm leitura própria. Se o seu banco exporta CSV, avise qual é para incluirmos.</li>
             <li className="text-xs text-zinc-500">O PDF é lido no seu aparelho e não é enviado: só os lançamentos entram no seu cadastro.</li>

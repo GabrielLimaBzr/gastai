@@ -488,3 +488,60 @@ describe('paletas por tema (claro e escuro)', () => {
     expect(cardStyle(accs, 'n').color).toBe(paletteFor('dark').bank.nubank)
   })
 })
+
+import { maskDay, maskMoney, moneyField } from '../src/lib/mask'
+describe('máscaras de entrada', () => {
+  it('dinheiro: dígitos entram da direita para a esquerda', () => {
+    expect(maskMoney('')).toBe('')
+    expect(maskMoney('1')).toBe('0,01')
+    expect(maskMoney('12')).toBe('0,12')
+    expect(maskMoney('1234')).toBe('12,34')
+    expect(maskMoney('123456789')).toBe('1.234.567,89')
+    expect(maskMoney('R$ 1.234,56abc')).toBe('1.234,56')
+    expect(maskMoney('0,00')).toBe('')
+  })
+  it('o texto mascarado converte certo para centavos', () => {
+    expect(toCents(maskMoney('123456'))).toBe(123456)
+    expect(toCents(moneyField(250000))).toBe(250000)
+  })
+  it('dia: 1 a 31', () => {
+    expect(maskDay('')).toBe('')
+    expect(maskDay('5')).toBe('5')
+    expect(maskDay('45')).toBe('31')
+    expect(maskDay('00')).toBe('1')
+    expect(maskDay('1a2')).toBe('12')
+  })
+})
+
+import { projectMonth } from '../src/lib/projection'
+describe('projeção do mês', () => {
+  const cards = [{ id: 'a', name: 'Cresol' }, { id: 'b', name: 'Santander' }, { id: 'c', name: 'Nubank' }]
+  it('soma parcelas, total informado e fixas contra a renda', () => {
+    const p = projectMonth({ cards, installmentsByCard: { a: 100000, b: 50000 }, informedByCard: { a: 250000, b: 40000 }, fixed: 300000, income: 1000000 })
+    const [a, b, c] = p.cards
+    expect(a).toMatchObject({ installments: 100000, informed: 250000, fresh: 150000, total: 250000 })
+    expect(b).toMatchObject({ fresh: 0, total: 50000 }) // informado menor que as parcelas: vale o das parcelas
+    expect(c).toMatchObject({ installments: 0, informed: null, fresh: 0, total: 0 })
+    expect(p.cardsTotal).toBe(300000)
+    expect(p.committed).toBe(600000)
+    expect(p.free).toBe(400000)
+    expect(p.usedPct).toBe(60)
+    expect(p.fresh).toBe(150000)
+  })
+  it('sem renda: livre negativo e 0%', () => {
+    const p = projectMonth({ cards: [cards[0]], installmentsByCard: {}, informedByCard: { a: 1000 }, fixed: 500, income: 0 })
+    expect(p.free).toBe(-1500)
+    expect(p.usedPct).toBe(0)
+  })
+})
+
+describe('Nubank: parcela no título', () => {
+  it('lê "- Parcela 1/2" e "- 2/2" e tira do nome', () => {
+    const csv = 'date,title,amount\n2026-11-28,Centauro.Com - Parcela 1/2,"87,09"\n2026-11-02,Pix no Crédito - Thiago Lima Bezerra - 2/2,"84,77"\n2026-11-23,Massas Fast,"36,00"\n'
+    expect(parseNubankCsv(csv)).toEqual([
+      { occurred_on: '2026-11-28', description: 'Centauro.Com', amount_cents: 8709, installment_no: 1, installment_total: 2 },
+      { occurred_on: '2026-11-02', description: 'Pix no Crédito - Thiago Lima Bezerra', amount_cents: 8477, installment_no: 2, installment_total: 2 },
+      { occurred_on: '2026-11-23', description: 'Massas Fast', amount_cents: 3600, installment_no: null, installment_total: null },
+    ])
+  })
+})
